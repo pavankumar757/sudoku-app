@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+ <head><script>window["__codeletBootstrap__"]=JSON.parse('{"A":"A","B":"20260720-05-1e78d67"}');</script><script src="/_sdk/f432b76fb310b513.telemetry_sdk.js" integrity="sha512-9FJQ55EKmmqhyyik8BhrMVfm0+iYYfb8uOlRsjtkxJMEI97qOVEI4PnHohDjQAtvAep0IOEpdQ64eki0sz62ug=="></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sudoku</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <style>
+        body { font-family: 'DM Sans', sans-serif; }
+        .grid-cell {
+            width: 100%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+            font-size: clamp(14px, 4vw, 22px); cursor: pointer; transition: background 0.15s;
+            border: 1px solid #2d3748;
+        }
+        .grid-cell.selected { background: #3b82f6 !important; color: #fff !important; }
+        .grid-cell.highlighted { background: #1e3a5f; }
+        .grid-cell.error { color: #f87171 !important; }
+        .grid-cell.given { font-weight: 700; color: #e2e8f0; }
+        .grid-cell.user { color: #93c5fd; }
+        .box-border-right { border-right: 2px solid #64748b; }
+        .box-border-bottom { border-bottom: 2px solid #64748b; }
+        .numpad-btn {
+            width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+            font-size: 18px; font-weight: 600; cursor: pointer; transition: transform 0.1s, background 0.15s;
+        }
+        .numpad-btn:active { transform: scale(0.92); }
+    </style>
+  <script src="/_sdk/e3937a0574eb2d69.data_sdk.js" type="text/javascript" integrity="sha512-xbp/ACqEQy1aDxYMtXTrR3y5MUbzxuggRR/9sD48Gl4VhLMMCiAHsxMaFV6DTdeBpR6ymF+t2zhPKYkWM3+Jfw=="></script>
+  <script src="/_sdk/9432170dbd2ae0df.resizing_sdk.js" type="text/javascript" integrity="sha512-FeT+58sb1f9ejWPWFjCbJvTT+SDwGV+ngrHUnlO7TWEOoqwOLj6p256kO3vOL7DIWl1cIgrobiof8v2bOigwPg=="></script>
+ </head>
+ <body data-template-id="__page-root" class="min-h-screen flex flex-col items-center justify-center p-4">
+  <main class="w-full max-w-md mx-auto flex flex-col gap-4">
+   <header class="flex items-center justify-between">
+    <h1 data-template-id="app-title" class="canva-text text-2xl font-bold"></h1>
+    <div class="flex items-center gap-3"><span id="timer" class="text-sm font-mono text-slate-300">00:00</span> <span id="errors" class="text-sm text-red-400">0 errors</span>
+    </div>
+   </header>
+   <div class="flex items-center gap-3"><select id="difficulty" class="bg-slate-700 text-slate-200 rounded-lg px-3 py-1.5 text-sm border border-slate-600"> <option value="easy">Easy</option> <option value="medium" selected>Medium</option> <option value="hard">Hard</option> </select> <button data-template-id="new-game-btn" class="canva-button px-4 py-1.5 rounded-lg text-sm font-semibold" onclick="newGame()"></button>
+   </div>
+   <div id="board" class="grid grid-cols-9 border-2 border-slate-500 rounded-lg overflow-hidden"></div>
+   <div class="flex flex-wrap justify-center gap-2 mt-2"><button class="numpad-btn bg-slate-700 text-slate-100" onclick="inputNumber(1)">1</button> <button class="numpad-btn bg-slate-700 text-slate-100" onclick="inputNumber(2)">2</button> <button class="numpad-btn bg-slate-700 text-slate-100" onclick="inputNumber(3)">3</button> <button class="numpad-btn bg-slate-700 text-slate-100" onclick="inputNumber(4)">4</button> <button class="numpad-btn bg-slate-700 text-slate-100" onclick="inputNumber(5)">5</button> <button class="numpad-btn bg-slate-700 text-slate-100" onclick="inputNumber(6)">6</button> <button class="numpad-btn bg-slate-700 text-slate-100" onclick="inputNumber(7)">7</button> <button class="numpad-btn bg-slate-700 text-slate-100" onclick="inputNumber(8)">8</button> <button class="numpad-btn bg-slate-700 text-slate-100" onclick="inputNumber(9)">9</button> <button class="numpad-btn bg-slate-600 text-red-300" onclick="inputNumber(0)"><i data-lucide="eraser" style="width:20px;height:20px"></i></button>
+   </div>
+  </main>
+  <script src="/_sdk/115ac030b66cb09d.editing_sdk.js" integrity="sha512-iprSVFeQYn3ohqCRHg8icBdabh/A6CUj/2P1u5xqVokDLyuISmuH1lR/W3Xi4krquqPpFtWk6+whjf7zAIy5Zw=="></script>
+  <script>
+    let board=[], solution=[], given=[], selected=null, errors=0, timerSec=0, timerInterval=null;
+
+    function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+    function generateSolution(){
+        const b=Array.from({length:9},()=>Array(9).fill(0));
+        function valid(b,r,c,n){
+            for(let i=0;i<9;i++){if(b[r][i]===n||b[i][c]===n)return false}
+            const br=Math.floor(r/3)*3,bc=Math.floor(c/3)*3;
+            for(let i=br;i<br+3;i++)for(let j=bc;j<bc+3;j++)if(b[i][j]===n)return false;
+            return true;
+        }
+        function solve(b){
+            for(let r=0;r<9;r++)for(let c=0;c<9;c++){
+                if(b[r][c]===0){
+                    const nums=shuffle([1,2,3,4,5,6,7,8,9]);
+                    for(const n of nums){if(valid(b,r,c,n)){b[r][c]=n;if(solve(b))return true;b[r][c]=0}}
+                    return false;
+                }
+            }
+            return true;
+        }
+        solve(b);return b;
+    }
+
+    function newGame(){
+        const diff=document.getElementById('difficulty').value;
+        const clues={easy:38,medium:30,hard:24}[diff];
+        solution=generateSolution();
+        board=solution.map(r=>[...r]);
+        given=Array.from({length:9},()=>Array(9).fill(false));
+        let cells=[];for(let r=0;r<9;r++)for(let c=0;c<9;c++)cells.push([r,c]);
+        shuffle(cells);
+        const remove=81-clues;
+        for(let i=0;i<remove;i++){const[r,c]=cells[i];board[r][c]=0}
+        for(let r=0;r<9;r++)for(let c=0;c<9;c++)given[r][c]=board[r][c]!==0;
+        selected=null;errors=0;
+        document.getElementById('errors').textContent='0 errors';
+        clearInterval(timerInterval);timerSec=0;
+        document.getElementById('timer').textContent='00:00';
+        timerInterval=setInterval(()=>{timerSec++;const m=String(Math.floor(timerSec/60)).padStart(2,'0');const s=String(timerSec%60).padStart(2,'0');document.getElementById('timer').textContent=m+':'+s},1000);
+        render();
+    }
+
+    function render(){
+        const el=document.getElementById('board');el.innerHTML='';
+        for(let r=0;r<9;r++)for(let c=0;c<9;c++){
+            const cell=document.createElement('div');
+            cell.className='grid-cell bg-slate-800';
+            if(c%3===2&&c!==8)cell.classList.add('box-border-right');
+            if(r%3===2&&r!==8)cell.classList.add('box-border-bottom');
+            if(board[r][c]!==0){
+                cell.textContent=board[r][c];
+                if(given[r][c])cell.classList.add('given');
+                else{cell.classList.add('user');if(board[r][c]!==solution[r][c])cell.classList.add('error')}
+            }
+            if(selected&&selected[0]===r&&selected[1]===c)cell.classList.add('selected');
+            else if(selected&&board[r][c]!==0&&board[r][c]===board[selected[0]][selected[1]])cell.classList.add('highlighted');
+            cell.addEventListener('click',()=>{selected=[r,c];render()});
+            el.appendChild(cell);
+        }
+    }
+
+    function inputNumber(n){
+        if(!selected)return;
+        const[r,c]=selected;
+        if(given[r][c])return;
+        if(n===0){board[r][c]=0}
+        else{
+            board[r][c]=n;
+            if(n!==solution[r][c]){errors++;document.getElementById('errors').textContent=errors+' error'+(errors!==1?'s':'')}
+            // Check win
+            if(board.every((row,ri)=>row.every((v,ci)=>v===solution[ri][ci]))){
+                clearInterval(timerInterval);
+                setTimeout(()=>{const el=document.createElement('div');el.className='fixed inset-0 flex items-center justify-center bg-black/60 z-50';el.innerHTML='<div class="bg-slate-800 rounded-2xl p-8 text-center"><h2 class="text-2xl font-bold text-green-400 mb-2">🎉 Puzzle Solved!</h2><p class="text-slate-300">Time: '+document.getElementById('timer').textContent+'</p><button class="mt-4 px-6 py-2 bg-blue-600 text-white rounded-lg font-semibold" onclick="this.closest(\'.fixed\').remove();newGame()">Play Again</button></div>';document.body.appendChild(el)},200);
+            }
+        }
+        render();
+    }
+
+    document.addEventListener('keydown',e=>{
+        if(e.key>='1'&&e.key<='9')inputNumber(parseInt(e.key));
+        if(e.key==='Backspace'||e.key==='Delete')inputNumber(0);
+    });
+
+    newGame();
+    lucide.createIcons();
+    </script>
+ </body>
+</html>
